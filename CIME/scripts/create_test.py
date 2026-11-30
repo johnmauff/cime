@@ -673,6 +673,15 @@ def parse_command_line(args, description):
             test_names = get_tests.get_full_test_names(
                 args.testargs, mach_obj.get_machine_name(), args.compiler
             )
+            test_extra_data.update(
+                named_tests_list_data(
+                    test_names,
+                    machine=mach_obj.get_machine_name(),
+                    compiler=args.compiler,
+                    xml_testlist=args.xml_testlist,
+                    driver=args.driver,
+                )
+            )
         else:
             expect(
                 not (
@@ -823,6 +832,54 @@ def parse_command_line(args, description):
         args.gmake,
         args.driver,
     )
+
+
+###############################################################################
+def named_tests_list_data(
+    test_names,
+    machine,
+    compiler,
+    xml_testlist=None,
+    driver=None,
+    get_tests=get_tests_from_xml,
+):
+    ###############################################################################
+    """Look up the test-list entries of tests named on the command line.
+
+    Tests selected with ``--xml-category`` carry their test-list options
+    (``wallclock``, ``workflow``, ...) into the test scheduler. Tests named
+    explicitly would otherwise get none of them, so a named test asks the
+    queue for its default walltime instead of its test-list ``wallclock``.
+
+    Args:
+        test_names: Fully resolved test names.
+        machine: Machine name used for the test-list lookup.
+        compiler: Compiler name used for the test-list lookup.
+        xml_testlist: Optional test-list file (default: the model's files).
+        driver: Optional driver for the full test names.
+        get_tests: Test-list reader (injected for testing).
+
+    Returns:
+        dict: Test name to test-list entry, for the named tests found in the
+        test list. Empty when the test list cannot be read; a run named
+        explicitly never fails because of this lookup.
+    """
+    wanted = set(test_names)
+    found = {}
+    try:
+        for test_datum in get_tests(
+            xml_machine=machine,
+            xml_compiler=compiler,
+            xml_testlist=xml_testlist,
+            machine=machine,
+            compiler=compiler,
+            driver=driver,
+        ):
+            if test_datum["name"] in wanted:
+                found.setdefault(test_datum["name"], test_datum)
+    except Exception as e:  # pylint: disable=broad-except
+        logger.debug("No test-list data for named tests: {}".format(e))
+    return found
 
 
 ###############################################################################
