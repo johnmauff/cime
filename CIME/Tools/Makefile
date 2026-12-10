@@ -580,42 +580,17 @@ ifdef MPAS_LIBDIR
 .PHONY: libmpas
 # The CASEROOT, COMPILER and MACH are added so that the Depends file could be visible to
 # the MPAS dycore.
-# The OPENACC_GPU_FLAGS is added so that the GPU flags defined in ccs_config_cesm could also be
-# used to build the MPAS dycore if needed -- but nothing in MPAS's own build (Makefile.CESM/
-# Makefile.in.CESM/core_atmosphere Makefiles) actually references this variable (confirmed: zero
-# matches anywhere under src/dynamics/mpas), so passing it alone is a no-op. What MPAS's own
-# generic compile rules (e.g. Makefile.in.CESM's "%.o: %.F90" rule) actually use is $(FFLAGS)
-# directly -- and on an nvhpc GPU case, an ambient CRAY_ACCEL_TARGET environment variable (set by
-# the loaded cuda/* module, case-wide, not by anything this Makefile requests) makes nvfortran
-# silently enable real OpenACC codegen for ANY file with no explicit -acc/-noacc of its own,
-# confirmed directly via `nm` on a compiled MPAS object showing real __pgi_uacc_* runtime calls
-# despite no -acc anywhere in its own logged compile line. So MPAS's dycore was always picking up
-# real GPU compilation whenever OPENACC_GPU_OFFLOAD was on, with no way to turn it off
-# independently of the CCPP physics suite -- which surfaced as an OpenACC "PRESENT clause was not
-# found on device" crash for MPAS's own rho_zz, since MPAS's own device-residency coverage doesn't
-# actually match what its "!$acc parallel default(present)" regions need yet.
-#
-# MPAS_DYCORE_GPU_OFFLOAD (default FALSE) makes this explicit and toggleable in $(FFLAGS) itself,
-# independently of OPENACC_GPU_FLAGS/OPENACC_GPU_OFFLOAD above: FALSE appends $(ACC_OFF_FLAG),
-# overriding the ambient CRAY_ACCEL_TARGET default so MPAS's dycore compiles entirely for the host
-# regardless of it -- isolating real GPU execution to the CCPP physics suite (e.g. kessler) only,
-# sidestepping MPAS's own residency gaps until they're fixed. TRUE appends the same
-# $(OPENACC_GPU_FLAGS) the CCPP physics files get instead, once MPAS's own device residency is
-# ready for it. Must be $(ACC_OFF_FLAG), not a hardcoded "-noacc": that's an nvhpc-only flag
-# (ACC_OFF_FLAG is deliberately left undefined/empty for gnu/intel in their own cmake_macros/*.cmake,
-# same idiom OPENACC_GPU_FLAGS already uses) -- a hardcoded -noacc broke gnu/intel MPAS builds
-# outright ("gfortran: error: unrecognized command-line option '-noacc'").
-# MPAS's C files (ezxml.c, xml_stream_parser.c, ...) get no flags from MPAS's
-# own Makefiles, so CC carries $(ACC_OFF_FLAG) for the same reason.
-# TRUE also defines MPAS_OPENACC: MPAS guards all of its OpenACC data movement (mesh copyin in
-# mpas_atm_dynamics_init, state copyin/copyout in mpas_atm_pre/post_dynamics, ...) with
-# "#ifdef MPAS_OPENACC", but not its "!$acc parallel default(present)" kernels, so -acc without
-# it compiles the kernels and none of the data staging. Makefile.in.CESM's CPPFLAGS never set it;
-# FFLAGS reaches every MPAS .F compile line (GEN_F90 is false there).
-ifeq ($(MPAS_DYCORE_GPU_OFFLOAD),TRUE)
-  MPAS_ACC_FFLAGS := $(OPENACC_GPU_FLAGS) -DMPAS_OPENACC
-else
-  MPAS_ACC_FFLAGS := $(ACC_OFF_FLAG)
+# MPAS's own build never references OPENACC_GPU_FLAGS; its compile rules use $(FFLAGS), so the
+# OpenACC flags go there. OPENACC_GPU_FLAGS (from ccs_config) is "-acc -gpu=..." when
+# OPENACC_GPU_OFFLOAD is TRUE, " -noacc " for nvhpc otherwise, and empty for other compilers.
+# The explicit -noacc matters: an ambient CRAY_ACCEL_TARGET (set by the cuda module) makes
+# nvfortran enable OpenACC on any file compiled without -acc/-noacc.
+# With -acc, also define MPAS_OPENACC: MPAS guards all of its OpenACC data movement with
+# "#ifdef MPAS_OPENACC", but not its "!$acc parallel default(present)" kernels.
+# MPAS's C files get no flags from MPAS's own Makefiles, so CC carries $(ACC_OFF_FLAG).
+MPAS_ACC_FFLAGS := $(OPENACC_GPU_FLAGS)
+ifneq ($(filter -acc,$(OPENACC_GPU_FLAGS)),)
+  MPAS_ACC_FFLAGS += -DMPAS_OPENACC
 endif
 
 libmpas: cam_abortutils.o physconst.o
