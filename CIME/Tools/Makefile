@@ -607,8 +607,13 @@ ifdef MPAS_LIBDIR
 # outright ("gfortran: error: unrecognized command-line option '-noacc'").
 # MPAS's C files (ezxml.c, xml_stream_parser.c, ...) get no flags from MPAS's
 # own Makefiles, so CC carries $(ACC_OFF_FLAG) for the same reason.
+# TRUE also defines MPAS_OPENACC: MPAS guards all of its OpenACC data movement (mesh copyin in
+# mpas_atm_dynamics_init, state copyin/copyout in mpas_atm_pre/post_dynamics, ...) with
+# "#ifdef MPAS_OPENACC", but not its "!$acc parallel default(present)" kernels, so -acc without
+# it compiles the kernels and none of the data staging. Makefile.in.CESM's CPPFLAGS never set it;
+# FFLAGS reaches every MPAS .F compile line (GEN_F90 is false there).
 ifeq ($(MPAS_DYCORE_GPU_OFFLOAD),TRUE)
-  MPAS_ACC_FFLAGS := $(OPENACC_GPU_FLAGS)
+  MPAS_ACC_FFLAGS := $(OPENACC_GPU_FLAGS) -DMPAS_OPENACC
 else
   MPAS_ACC_FFLAGS := $(ACC_OFF_FLAG)
 endif
