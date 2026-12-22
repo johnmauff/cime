@@ -31,9 +31,11 @@ _RUN_LOG_RE = re.compile(r"^\w+\.log\.(?P<lid>.+?)(\.gz)?$")
 # for bit. A final result is recorded in the GPU test's TestStatus file.
 CPU_GPU_COMPARE_PHASE = "{}_cpu_gpu".format(COMPARE_PHASE)
 
-# A GPU test's testmod ends in "_gpu"; its CPU counterpart's testmod is the
-# same name without it (testmods are joined with "--" in a test name).
-_GPU_TESTMOD_RE = re.compile(r"_gpu(?=--|$)")
+# A GPU test's testmod ends in "_gpu" (or "_nocapacc_gpu": the same test with
+# caps generated without OpenACC directives); its CPU counterpart's testmod is
+# the same name without that suffix (testmods are joined with "--" in a test
+# name).
+_GPU_TESTMOD_RE = re.compile(r"(?:_nocapacc)?_gpu(?=--|$)")
 
 # A history file in a run directory: <case>.<component>.h<tape>....nc
 _HIST_FILE_RE = re.compile(r"^\w+\.h\w*\..*\.nc$")
@@ -197,7 +199,8 @@ def _cpu_test_name(test_name):
         test_name (str): A test name, e.g. ``SMS.f19.A.mach_nvhpc.cam-foo_gpu``.
 
     Returns:
-        str or None: The name without the ``_gpu`` testmod suffix, or None if
+        str or None: The name without the ``_gpu`` (or ``_nocapacc_gpu``)
+        testmod suffix, or None if
         test_name is not a GPU test.
     """
     cpu_name = _GPU_TESTMOD_RE.sub("", test_name, count=1)

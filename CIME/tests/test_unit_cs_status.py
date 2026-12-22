@@ -688,6 +688,8 @@ def test_cpu_test_name_strips_only_the_gpu_testmod_suffix():
     two_mods = "SMS.g.C.m_nvhpc.cam-a_gpu--cam-b"
     assert _cpu_test_name(two_mods) == "SMS.g.C.m_nvhpc.cam-a--cam-b"
     assert _cpu_test_name("SMS.g.C.m_nvhpc.cam-a_gpux") is None
+    nocapacc = "SMS.g.C.m_nvhpc.cam-a_nocapacc_gpu"
+    assert _cpu_test_name(nocapacc) == "SMS.g.C.m_nvhpc.cam-a"
 
 if __name__ == "__main__":
     unittest.main()
